@@ -1,0 +1,169 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>{% block title %}{% endblock %}</title>
+  <!--<link rel="stylesheet" href="{% static 'style.css' %}">-->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/css/bootstrap.min.css" integrity="sha384-Gn5384xqQ1aoWXA+058RXPxPg6fy4IWvTNh0E263XmFcJlSAwiGgFAW/dAiS6JXm" crossorigin="anonymous">
+  <script src="https://code.jquery.com/jquery-3.2.1.slim.min.js" integrity="sha384-KJ3o2DKtIkvYIK3UENzmM7KCkRr/rE9/Qpg6aAZGJwFDMVNA/GpGFF93hXpG5KkN" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/popper.js@1.12.9/dist/umd/popper.min.js" integrity="sha384-ApNbgh9B+Y1QKtv3Rn7W3mgPxhU9K/ScQsAP7hUibX39j7fakFPskvXusvfa0b4Q" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/js/bootstrap.min.js" integrity="sha384-JZR6Spejh4U02d8jOt6vLEHfe/JQGiRRSQQxSfFWpi1MquVdAyjUar5+76PVCmYl" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-table@1.26.0/dist/bootstrap-table.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.26.0/dist/bootstrap-table.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.26.0/dist/extensions/filter-control/bootstrap-table-filter-control.min.js"></script>
+</head>
+<body>
+  
+<nav class="navbar navbar-expand-lg navbar-light bg-light">
+  <a class="navbar-brand mb-0 h1" href="#">Transaction Tracker</a>
+  <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+    <span class="navbar-toggler-icon"></span>
+  </button>
+  <div class="collapse navbar-collapse" id="navbarNav">
+    <ul class="navbar-nav ml-auto">
+      <li class="nav-item">
+        <a class="nav-link" href="{% url 'import_transactions_from_api' %}">Load Transactions</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" data-toggle="modal" data-target="#exampleModalCenter">Add Transaction</a>
+      </li>
+    </ul>
+  </div>
+</nav>
+
+<section style="margin: 5em 5em">
+<h1 id="balance_header" balance="{{balance}}" expense_count="{{expenses_count_today}}" expenses_limit="{{expenses_limit}}">Balance: ${{balance}}</h1>
+<table class="table table-striped" data-filter-control="true" id="transaction_table">
+  <thead>
+    <tr>
+      <th scope="col">ID</th>
+      <th scope="col" data-field="date" data-filter-control="input">Date</th>
+      <th scope="col" data-filter-control="select">Type</th>
+      <th scope="col">Amount</th>
+      <th scope="col">Running Balance</th>
+    </tr>
+  </thead>
+  <tbody id="transaction_table_body">
+    {% for transaction in transactions %}
+    <tr>
+      <td>{{ transaction.code }}</td>
+      <td>{{ transaction.created_at }}</td>
+      <td >{{ transaction.type }}</td>
+      <td transaction_type="{{transaction.type}}">
+        {% if transaction.type == 'deposit' %}+{% endif %}{{ transaction.amount }}
+      </td>
+      <td>${{ transaction.running_balance }} </td>
+        
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<button id="loadMoreBtn" class="btn btn-primary">Load more</button>
+
+</section>
+
+
+<!-- Modal -->
+<div class="modal fade" id="exampleModalCenter" tabindex="-1" role="dialog" aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="exampleModalLongTitle">Add Transaction</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="no_balance_alert" class="alert alert-danger" role="alert" style="display:none">
+          Not enough balance
+        </div>
+        <div id="many_expenses_alert" class="alert alert-danger" role="alert" style="display:none">
+          Too many expenses today
+        </div>
+        <form class="form add-transaction-form" id="add-transaction-form" action="add_transaction/" method="post">
+        {% csrf_token %}
+          <div class="form-group">
+            <div class="form-row align-items-center">
+              <div class="col-auto my-1">
+                <label class="mr-sm-2" for="inlineFormCustomSelect">Type*</label>
+                <select class="custom-select mr-sm-2" id="transaction_type" name="transaction_type">
+                  <option selected>Choose...</option>
+                  <option value="deposit">Deposit</option>
+                  <option value="expense">Expense</option>
+                </select>
+              </div>
+          </div>
+          <div class="form-group">
+            <label for="amount">Amount</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="amount" name="amount" placeholder="Amount">
+          </div>
+        </form>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Discard</button>
+          <input type="submit" class="btn btn-primary" value="Add">
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  td[transaction_type="expense"] {
+    color: red;
+  }
+  td[transaction_type="deposit"] {
+    color: green
+  }
+</style>
+
+<script>
+document.getElementById("add-transaction-form").addEventListener("submit", function(event) {
+  const amount = parseFloat(document.getElementById("amount").value);
+  const type = document.getElementById("transaction_type").value;
+  console.log(amount);
+  console.log(type);
+  if (type == 'expense' && amount > document.getElementById('balance_header').getAttribute('balance')) {
+    event.preventDefault(); // stop form submission
+    document.getElementById("no_balance_alert").style.display = "block";
+  }
+  if (type == 'expense' && document.getElementById('balance_header').getAttribute('expense_count') >= document.getElementById('balance_header').getAttribute('expenses_limit')) {
+    event.preventDefault(); // stop form submission
+    document.getElementById("many_expenses_alert").style.display = "block";
+  }
+  });
+</script>
+
+
+<script>
+let offset = 10;
+
+document.getElementById("loadMoreBtn").addEventListener("click", function() {
+  fetch(`/load_more_transactions/?offset=${offset}&balance=${document.getElementById('balance_header').getAttribute('balance')}`)
+    .then(response => response.json())
+    .then(transactions => {
+      const tbody = document.getElementById("transaction_table_body");
+      transactions.transactions.forEach(txn => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${txn.code}</td>
+          <td>${txn.created_at}</td>
+          <td>${txn.type}</td>
+          <td transaction_type="${txn.type}">${txn.amount}</td>
+          <td>$${txn.running_balance}</td>
+        `;
+        tbody.appendChild(row);
+      });
+      offset += 10;
+    });
+});
+</script>
+
+<!--<script>
+  $(function() {
+    $('#transaction_table').bootstrapTable()
+  })
+</script>-->
+</body>
+</html>
